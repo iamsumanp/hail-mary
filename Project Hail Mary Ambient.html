@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Hail Mary — Ambient Display</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#03030a;overflow:hidden;width:100vw;height:100vh}
+.wrap{position:relative;width:100%;height:100%;overflow:hidden;background:#03030a}
+canvas{width:100%;height:100%;display:block}
+.clock-overlay{position:absolute;bottom:16px;right:20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#fff;text-align:right;z-index:10;text-shadow:0 1px 6px rgba(0,0,0,0.6);pointer-events:none;opacity:0.65}
+.clock-time{font-size:22px;font-weight:400;letter-spacing:1px;line-height:1;font-variant-numeric:tabular-nums}
+.clock-ampm{font-size:12px;font-weight:400;opacity:0.7;margin-left:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="cv"></canvas>
+  <div class="clock-overlay">
+    <div class="clock-time" id="clock"></div>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('cv');
+const ctx=cv.getContext('2d');
+let W,H;
+function resize(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight;}
+resize();
+
+// Exact clock synced to second boundary
+const clockEl=document.getElementById('clock');
+let lastMin=-1;
+function updateClock(){
+  const now=new Date();
+  const m=now.getMinutes();
+  if(m!==lastMin){
+    lastMin=m;
+    let h=now.getHours();
+    const ampm=h>=12?'PM':'AM';
+    h=h%12||12;
+    const mm=m.toString().padStart(2,'0');
+    clockEl.innerHTML=h+':'+mm+'<span class="clock-ampm">'+ampm+'</span>';
+  }
+}
+function syncClock(){
+  updateClock();
+  const now=new Date();
+  const msToNext=1000-now.getMilliseconds();
+  setTimeout(function(){
+    updateClock();
+    setInterval(updateClock,1000);
+  },msToNext);
+}
+syncClock();
+
+// Stars
+const starLayers=[[],[],[]];
+for(let l=0;l<3;l++){
+  const count=[400,200,80][l];
+  for(let i=0;i<count;i++){
+    starLayers[l].push({
+      x:Math.random()*W,y:Math.random()*H,
+      r:[0.4,0.8,1.4][l]+Math.random()*[0.3,0.5,0.8][l],
+      twinkle:Math.random()*Math.PI*2,
+      speed:0.003+Math.random()*0.015,
+      drift:[0.02,0.05,0.1][l]
+    });
+  }
+}
+
+const tauCeti={x:W*0.82,y:H*0.22,baseR:22,phase:0};
+
+const astrophage=[];
+for(let i=0;i<50;i++){
+  astrophage.push({
+    x:Math.random()*W,y:Math.random()*H,
+    vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3,
+    r:1+Math.random()*2,glow:Math.random()*Math.PI*2,
+    hue:55+Math.random()*30
+  });
+}
+
+let hmX=W*0.35,hmY=H*0.45,hmAngle=-0.15;
+let hmDriftX=0,hmDriftY=0;
+let eriX=W*0.62,eriY=H*0.58;
+let eriDriftX=0,eriDriftY=0;
+
+let t=0;
+
+function drawTauCeti(){
+  tauCeti.phase+=0.008;
+  const dimFactor=0.6+Math.sin(tauCeti.phase*0.3)*0.15;
+  const r=tauCeti.baseR;
+  const g1=ctx.createRadialGradient(tauCeti.x,tauCeti.y,0,tauCeti.x,tauCeti.y,r*8);
+  g1.addColorStop(0,`rgba(255,240,200,${0.12*dimFactor})`);
+  g1.addColorStop(0.3,`rgba(255,200,100,${0.05*dimFactor})`);
+  g1.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g1;
+  ctx.fillRect(tauCeti.x-r*8,tauCeti.y-r*8,r*16,r*16);
+  const g2=ctx.createRadialGradient(tauCeti.x,tauCeti.y,0,tauCeti.x,tauCeti.y,r);
+  g2.addColorStop(0,`rgba(255,250,230,${0.95*dimFactor})`);
+  g2.addColorStop(0.5,`rgba(255,220,150,${0.8*dimFactor})`);
+  g2.addColorStop(1,`rgba(255,180,80,${0.2*dimFactor})`);
+  ctx.fillStyle=g2;
+  ctx.beginPath();ctx.arc(tauCeti.x,tauCeti.y,r,0,Math.PI*2);ctx.fill();
+  ctx.font='500 14px sans-serif';
+  ctx.fillStyle=`rgba(255,230,180,${0.35*dimFactor})`;
+  ctx.textAlign='center';
+  ctx.fillText('τ Ceti',tauCeti.x,tauCeti.y+r+16);
+}
+
+function drawHailMary(){
+  hmDriftX=Math.sin(t*0.15)*20;hmDriftY=Math.cos(t*0.11)*12;
+  const x=hmX+hmDriftX,y=hmY+hmDriftY;
+  ctx.save();ctx.translate(x,y);ctx.rotate(hmAngle);ctx.scale(1.5,1.5);
+  const eg=ctx.createRadialGradient(-50,0,0,-50,0,35);
+  eg.addColorStop(0,'rgba(200,255,200,0.4)');eg.addColorStop(0.5,'rgba(100,255,100,0.15)');eg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=eg;ctx.fillRect(-85,-35,70,70);
+  const tg=ctx.createLinearGradient(-50,0,-140,0);
+  tg.addColorStop(0,'rgba(150,255,150,0.25)');tg.addColorStop(0.5,'rgba(100,255,100,0.08)');tg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=tg;ctx.beginPath();ctx.moveTo(-50,-6);ctx.lineTo(-140,-14+Math.sin(t*3)*3);ctx.lineTo(-140,14+Math.cos(t*3)*3);ctx.lineTo(-50,6);ctx.fill();
+  ctx.fillStyle='#8a8a90';ctx.beginPath();ctx.roundRect(-45,-7,90,14,3);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,0.15)';ctx.beginPath();ctx.roundRect(-45,-7,90,5,3);ctx.fill();
+  ctx.strokeStyle='rgba(180,180,190,0.7)';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(5,0,5,14,0,0,Math.PI*2);ctx.stroke();
+  for(let i=0;i<3;i++){const tx=-30+i*20;ctx.fillStyle='#6a6a72';ctx.beginPath();ctx.ellipse(tx,0,6,9,0,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#9a9aa0';ctx.beginPath();ctx.moveTo(45,0);ctx.lineTo(55,0);ctx.lineTo(45,-7);ctx.moveTo(45,0);ctx.lineTo(55,0);ctx.lineTo(45,7);ctx.fill();
+  ctx.fillStyle='rgba(150,200,255,0.5)';ctx.beginPath();ctx.arc(35,0,2.5,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  ctx.font='500 13px sans-serif';ctx.fillStyle='rgba(200,210,230,0.35)';ctx.textAlign='center';ctx.fillText('HAIL MARY',x,y+38);
+}
+
+function drawEridianShip(){
+  eriDriftX=Math.sin(t*0.12+2)*15;eriDriftY=Math.cos(t*0.09+1)*10;
+  const x=eriX+eriDriftX,y=eriY+eriDriftY;
+  ctx.save();ctx.translate(x,y);ctx.scale(2.2,2.2);
+  ctx.fillStyle='#5a5040';ctx.beginPath();
+  const sides=5,r=18;
+  for(let i=0;i<sides;i++){const a=(i/sides)*Math.PI*2-Math.PI/2+t*0.05;ctx.lineTo(Math.cos(a)*r*(0.9+Math.sin(i*1.3)*0.1),Math.sin(a)*r*(0.9+Math.cos(i*1.7)*0.1));}
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(200,180,140,0.2)';ctx.beginPath();
+  for(let i=0;i<sides;i++){const a=(i/sides)*Math.PI*2-Math.PI/2+t*0.05;ctx.lineTo(Math.cos(a)*r*0.7,Math.sin(a)*r*0.7-2);}
+  ctx.closePath();ctx.fill();
+  for(let i=0;i<3;i++){const a=(i/3)*Math.PI*2+t*0.05;ctx.fillStyle='rgba(255,200,50,0.4)';ctx.beginPath();ctx.arc(Math.cos(a)*8,Math.sin(a)*8,3,0,Math.PI*2);ctx.fill();}
+  const ag=ctx.createRadialGradient(0,0,r*0.5,0,0,r*2.5);
+  ag.addColorStop(0,'rgba(200,180,100,0.08)');ag.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=ag;ctx.beginPath();ctx.arc(0,0,r*2.5,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  ctx.font='500 13px sans-serif';ctx.fillStyle='rgba(200,190,150,0.35)';ctx.textAlign='center';ctx.fillText('BLIP-A',x,y+58);
+}
+
+function drawAstrophage(){
+  astrophage.forEach(a=>{
+    a.x+=a.vx;a.y+=a.vy;a.glow+=0.03;
+    if(a.x<0)a.x=W;if(a.x>W)a.x=0;if(a.y<0)a.y=H;if(a.y>H)a.y=0;
+    const dx=tauCeti.x-a.x,dy=tauCeti.y-a.y,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<300){a.vx+=dx/dist*0.002;a.vy+=dy/dist*0.002;}
+    const brightness=0.4+Math.sin(a.glow)*0.3;
+    const g=ctx.createRadialGradient(a.x,a.y,0,a.x,a.y,a.r*4);
+    g.addColorStop(0,`hsla(${a.hue},100%,60%,${brightness})`);g.addColorStop(0.5,`hsla(${a.hue},100%,40%,${brightness*0.3})`);g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(a.x-a.r*4,a.y-a.r*4,a.r*8,a.r*8);
+    ctx.fillStyle=`hsla(${a.hue},100%,70%,${brightness})`;ctx.beginPath();ctx.arc(a.x,a.y,a.r,0,Math.PI*2);ctx.fill();
+  });
+}
+
+const nebulae=[{x:0.15,y:0.3,r:0.2,h:240,s:30,l:8},{x:0.75,y:0.7,r:0.18,h:270,s:25,l:6},{x:0.5,y:0.15,r:0.12,h:200,s:20,l:5}];
+
+const quotes=['"Amaze! Amaze amaze amaze!"','"Is good, good, good!"','"You are my friend."','"Question question question!"','"Fist my bump."','"I am happy. Happy happy happy."','"Earth is so pretty."','"You are good science!"'];
+let quoteText='',quoteAlpha=0,quoteTimer=0;
+
+function maybeShowQuote(){
+  quoteTimer++;
+  if(quoteTimer>800&&quoteAlpha<=0){quoteText=quotes[Math.floor(Math.random()*quotes.length)];quoteAlpha=0.01;quoteTimer=0;}
+  if(quoteAlpha>0&&quoteAlpha<1&&quoteTimer<100)quoteAlpha=Math.min(quoteAlpha+0.01,0.55);
+  if(quoteTimer>200)quoteAlpha=Math.max(quoteAlpha-0.008,0);
+  if(quoteAlpha>0){ctx.font='italic 500 14px sans-serif';ctx.fillStyle=`rgba(200,190,150,${quoteAlpha})`;ctx.textAlign='center';ctx.fillText(quoteText,eriX+eriDriftX,eriY+eriDriftY-40);}
+}
+
+function draw(){
+  t+=0.016;
+  ctx.fillStyle='#03030a';ctx.fillRect(0,0,W,H);
+  nebulae.forEach(n=>{const g=ctx.createRadialGradient(n.x*W,n.y*H,0,n.x*W,n.y*H,n.r*W);g.addColorStop(0,`hsla(${n.h},${n.s}%,${n.l}%,0.15)`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);});
+  starLayers.forEach(layer=>{layer.forEach(s=>{s.x-=s.drift;s.twinkle+=s.speed;if(s.x<0)s.x=W;const a=0.3+Math.sin(s.twinkle)*0.4;ctx.fillStyle=`rgba(220,225,255,${a})`;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fill();});});
+  drawTauCeti();drawAstrophage();drawHailMary();drawEridianShip();maybeShowQuote();
+  if(Math.random()<0.004){const sx=Math.random()*W*0.8,sy=Math.random()*H*0.4,len=50+Math.random()*60;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+len,sy+len*0.4);const sg=ctx.createLinearGradient(sx,sy,sx+len,sy+len*0.4);sg.addColorStop(0,'rgba(255,255,255,0.6)');sg.addColorStop(1,'rgba(255,255,255,0)');ctx.strokeStyle=sg;ctx.lineWidth=1.2;ctx.stroke();}
+  requestAnimationFrame(draw);
+}
+draw();
+window.addEventListener('resize',()=>{resize();tauCeti.x=W*0.82;tauCeti.y=H*0.22;hmX=W*0.35;hmY=H*0.45;eriX=W*0.62;eriY=H*0.58;});
+</script>
+</body>
+</html>
